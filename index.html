@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<title>باقة تتساقط</title>
+<meta name="claude:search" content="باقة ورد رقمية ثلاثية الأبعاد بدون كلام: مرر إصبعك عليها فتتساقط البتلات والأوراق وتستقر على الأرض، والسهم يعيدها. Wordless interactive 3D bouquet: butterflies turn into blossoms, then petals and leaves come loose wherever a finger brushes them, flutter down and settle on the ground. Drag to turn and shake it, tap the arrow to bring it back.">
+<meta property="og:title" content="باقة تتساقط"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0b0608">
+<style>
+:root{color-scheme:dark}*{box-sizing:border-box}
+html,body{height:100%;margin:0;overflow:hidden;overscroll-behavior:none}
+body{background:radial-gradient(75% 50% at 50% 42%,#2c1719,#120a0d 62%,#080507);user-select:none;-webkit-user-select:none}
+canvas{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:grab}
+button{position:fixed;left:16px;bottom:max(16px,env(safe-area-inset-bottom));width:46px;height:46px;padding:12px;border:1px solid #ffd9c455;border-radius:50%;background:#1a0e10aa;color:#ffe3d2;cursor:pointer;opacity:0;pointer-events:none;transition:opacity .8s}
+button.on{opacity:.8;pointer-events:auto}button:focus-visible{outline:3px solid #ffd27a;outline-offset:3px}svg{display:block;width:100%;height:100%}
+</style>
+</head>
+<body>
+<canvas id="c" role="img" aria-label="باقة ورد، مرر إصبعك عليها فتتساقط بتلاتها"></canvas>
+<button id="again" aria-label="من جديد"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4.500 12a7.500 7.500 0 1 0 2.300-5.400M4.500 4v4.500H9"/></svg></button>
+<script>
+{
+const $=i=>document.getElementById(i),cv=$('c'),gl=cv.getContext('webgl',{alpha:true,antialias:false,premultipliedAlpha:true});
+const {PI,sin,cos,sqrt,max,min,abs,hypot,pow,floor}=Math,TAU=PI*2;
+let seed=23;const R=(a=0,b=1)=>{seed=seed+0x6d2b79f5|0;let t=Math.imul(seed^seed>>>15,1|seed);t=t+Math.imul(t^t>>>7,61|t)^t;return a+(b-a)*(((t^t>>>14)>>>0)/4294967296)};
+const mix=(a,b,t)=>a+(b-a)*t,mix3=(a,b,t)=>a.map((v,i)=>mix(v,b[i],t)),cl=(v,a=0,b=1)=>min(b,max(a,v)),ss=(a,b,v)=>{v=cl((v-a)/(b-a));return v*v*(3-2*v)},hex=h=>[1,3,5].map(i=>parseInt(h.substr(i,2),16)/255);
+const add=(a,b,s=1)=>a.map((v,i)=>v+b[i]*s),sub=(a,b)=>add(a,b,-1),cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]],norm=a=>{const l=hypot(...a)||1;return a.map(v=>v/l)},dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2];
+const LIGHT=norm([-.45,.8,.6]),F=16,data=[],pid=[],PET=[];let cur=-1;const piece=(t,w)=>{PET.push({t,w,p:[0,0,0],n:0,off:false});cur=PET.length-1};
+// a: local shape while flying (x, y, brightness) · c: resting place · b: centre · then colour, time, chance, size, kind
+const put=(a,c,b,col,t,size,kind)=>{data.push(...a,...c,...b,...col.map(v=>cl(v)),t,R(),size,kind);pid.push(cur);if(cur>=0){const q=PET[cur];q.n++;for(let i=0;i<3;i++)q.p[i]+=c[i]}};
+const frame=z=>{z=norm(z);const u=norm(cross(abs(z[1])>.95?[1,0,0]:[0,1,0],z));return[u,cross(z,u),z]},at=(c,f,x,y,z)=>add(add(add(c,f[0],x),f[1],y),f[2],z);
+// one point of a butterfly: glowing rims and veins over sheer wings
+function wing(){const k=R(),s=R()<.5?-1:1;if(k<.07)return[R(-.02,.02),R(-.34,.36),.9];if(k<.10){const u=R();return[s*(.02+u*.17),.36+u*.26,.8]}
+ const fore=R()<.6,[c,w,L]=fore?[.72,.80,1]:[-.62,.98,.74],q=R();let th,r,b;if(q<.42){th=R(-1,1);r=R(.965,1);b=1}else if(q<.74){th=(floor(R(0,6))-2.500)/3+R(-.012,.012);r=sqrt(R(.02,1));b=.8}else if(q<.80){th=R(-1,1);r=R(.70,.73);b=.7}else{th=R(-1,1);r=sqrt(R());b=.34+.2*r}
+ const l=L*pow(cos(th*PI/2),.42)*(1+(fore?.07:.05)*sin(th*9)),a=c+th*w;return[s*(.03+cos(a)*l*r),sin(a)*l*r*(fore?1:.95)+(fore?.06:0),b]}
+const PAL=[['#d9683f','#ffb98c'],['#e8965f','#ffe0bd'],['#c95a50','#ffa58f'],['#e2b27c','#fff3df'],['#9a5f86','#e7b3d0']].map(p=>p.map(hex));
+// ---- a blossom: ringed petals round a gold heart; every one of its points was once a butterfly
+function flower(c,dir,s,tone,t,n){const f=frame(dir),[dk,lt]=PAL[tone],ro=R(0,TAU),rings=[[5,.34,.38,.20],[6,.66,.44,.10],[7,1,.46,-.05]];
+ for(let i=0;i<n*.10;i++){const w=wing(),a=R(0,TAU),r=sqrt(R())*.15*s,g=R();put(w,at(c,f,cos(a)*r,sin(a)*r,s*(.17+.05*g)),c,mix3(hex('#b9702a'),hex('#ffe08a'),g),t,.0165,1)}
+ rings.forEach(([m,rad,wd,h],q)=>{const each=floor(n*.9*[.22,.33,.45][q]/m);for(let p=0;p<m;p++){piece(t,[.35,.7,1.2][q]);for(let i=0;i<each;i++){const w=wing(),u=sqrt(R(.01,1)),v=R(-1,1),sh=pow(sin(PI*(.10+.78*u)),.6),a=ro+q*.6+p*TAU/m,x=v*wd*s*sh*.92,notch=u>.9?-.06*(1-abs(v))*s:0,y=(.10+u*(rad-.10))*s+notch,cup=(h+.30*(1-q*.32)*u*u-.10*u*(q===2)+.10*v*v*sh)*s+sin(v*5+p)*.012*s;
+  const X=cos(a)*y-sin(a)*x,Y=sin(a)*y+cos(a)*x,nn=norm(at([0,0,0],f,-cos(a)*(.5-q*.2)*u-sin(a)*v*-.35,-sin(a)*(.5-q*.2)*u+cos(a)*v*-.35,1)),l=.62+.46*max(0,dot(nn,LIGHT))+.06*nn[1],e=ss(.86,1,abs(v))*.35+ss(.90,1,u)*.45;
+  let co=mix3(dk,lt,ss(.05,.85,u)*.85+.1*q);co=mix3(co,dk,ss(.08,.0,abs(v))*.22);co=mix3(co,lt,e).map(z=>z*l*(.86+.14*q)*(1-.35*ss(.35,.05,u)));put(w,at(c,f,X,Y,cup),c,co,t,.0205,1)}cur=-1}})}
+// ---- the arrangement: a loose dome of blossoms over sprays of leaves
+const KNOT=[0,-.62,0],G=PI*(3-sqrt(5)),stem=(p,t)=>{for(let i=0;i<150;i++){const u=R(),d=norm([p[0],0,p[2]]),v=mix3(KNOT,p,u),bow=sin(u*PI)*.07;const q=[v[0]+d[0]*bow+R(-.007,.007),v[1]-.04*u,v[2]+d[2]*bow+R(-.007,.007)];put([0,0,0],q,[0,0,0],mix3(hex('#294a2b'),hex('#7fa05f'),R(.1,.9)),t+.9+u*1.1,.012,0)}};
+const heads=[];for(let i=0;i<78;i++){const y=1-(i+.5)/78*1.12,r=sqrt(max(0,1-y*y)),a=i*G+.4,k=R(.90,1.06);heads.push([[cos(a)*r*1.02*k,.36+y*.93*k,sin(a)*r*1.02*k],y])}
+heads.forEach(([p,y],i)=>{const o=sub(p,[0,-.15,0]),tone=[0,1,2,1,3,0,4,1,2,3][(i*7+floor(R(0,3)))%10],s=tone===4?R(.13,.16):R(.185,.25);flower(p,o,s,tone,.2+R(0,2.4)+(1-y)*.35,1050);stem(p,R(0,.5))});
+for(let i=0;i<34;i++){const a=i*G,y=R(-.35,.55),r=sqrt(1-y*y),d=norm([cos(a)*r,y+.25,sin(a)*r]),c=add([0,.22,0],d,.86),f=frame(add(d,[0,.3,0])),L=R(.30,.46),g=R(),t=2.200+R(0,1.5);piece(t,.5);for(let j=0;j<420;j++){const u=R(),v=R(-1,1),w=L*.20*pow(sin(PI*pow(u,.75)),.8),q=at(c,f,v*w,abs(v)*w*.35-u*u*.10,u*L-.08),l=.55+.4*(v>0?1:.45);put([0,0,0],q,c,mix3(mix3(hex('#3c5a45'),hex('#8fae8a'),g),hex('#d6e4bf'),ss(.10,.0,abs(v))*.6+ss(.9,1,abs(v))*.3).map(z=>z*l),t+u*.8,.0145,6)}cur=-1}
+for(const q of PET)q.p=q.p.map(v=>v/q.n);
+// tiny buds on long threads
+for(let i=0;i<40;i++){const a=R(0,TAU),y=R(-.1,.95),r=sqrt(1-y*y),k=R(1.17,1.36),p=[cos(a)*r*k,.33+y*.95*k,sin(a)*r*k],t=4+R(0,1.500);for(let j=0;j<34;j++){const d=norm([R(-1,1),R(-1,1),R(-1,1)]);put([0,0,0],add(p,d,.026),p,mix3(hex('#ffcfae'),hex('#fff6ea'),.5+.5*dot(d,LIGHT)),t+.6,.0125,0)}for(let j=0;j<34;j++){const u=R();put([0,0,0],mix3(p.map((v,k)=>k===1?.33+(v-.33)*.72:v*.72),p,u),p,hex('#7d9670'),t+u*.5,.0095,0)}}
+// stems below the knot
+for(let i=0;i<64;i++){const a=i*G,r=sqrt((i+.5)/64),e=[cos(a)*r*.27,-1.46+R(-.06,.06),sin(a)*r*.27],h=[cos(a)*r*.10,-.62,sin(a)*r*.10],g=R();for(let j=0;j<210;j++){const u=R(),n=R(0,TAU),q=mix3(e,h,pow(u,.85));put([0,0,0],[q[0]+cos(n)*.013,q[1],q[2]+sin(n)*.013],[0,0,0],mix3(hex('#24411f'),hex('#93ad5e'),g*.45+.45*max(0,cos(n-2.2))+(u<.03?.3:0)),.3+u*1.500,.0135,0)}}
+// ---- satin: a band, two full loops, two long tails
+{const dk=hex('#b98a72'),lt=hex('#fff1e2'),K=[0,-.62,.17],pt=(q,n,x,t=6.300)=>{const l=dot(norm(n),LIGHT),sh=cl(.34+.5*l+.38*pow(abs(sin(x)),6));put([0,0,0],q,K,mix3(dk,lt,sh),t,.0145,3)};
+ for(let i=0;i<4200;i++){const a=R(0,TAU),v=R(-1,1),r=.158+.008*cos(v*9);pt([cos(a)*r,-.62+v*.062,sin(a)*r],[cos(a),0,sin(a)],a*1.500+v*2,5.700)}
+ for(const d of[-1,1]){for(let i=0;i<11500;i++){const s=R(),v=R(-1,1),a=s*TAU,open=sin(a/2),x=.50*pow(open,.85),up=sin(a)*.085*(1-.2*open),wd=(.035+.155*pow(open,1.1)),fold=.022*sin(v*7+s*4)*(1-open*.5),q=[K[0]+d*(x+.01),K[1]+.05*open+v*wd+up*.35-.05*x,K[2]+.03+up*1.15+fold],e=ss(.93,1,abs(v));pt(q,[d*.25*cos(a),.35+v*.35,sin(a)>=0?1:.35],v*3.4+s*2.6+e*2)}
+  for(let i=0;i<9000;i++){const s=R(),v=R(-1,1),w=.030+.050*ss(0,.35,s),sw=sin(s*5.4+(d>0?.3:1.2))*.055,L=d>0?1.12:.90,x=d*(.03+s*.27)+sw*d,y=-s*L-(s>.94?.05*(1-abs(v))*-1:0);pt([K[0]+x+v*w,K[1]-.03+y+v*d*w*.35,K[2]+.03+.09*sin(s*4)+v*.03*sin(s*7+d)],[.4*sin(s*7+d)*d,.45,1],s*6+v*1.300+d,6.500+s*.5)}}
+ for(let i=0;i<1500;i++){const d=norm([R(-1,1),R(-1,1),R(-1,1)]);pt([K[0]+d[0]*.062,K[1]+d[1]*.072,K[2]+.045+d[2]*.05],d,d[0]*3)}}
+// ---- the butterflies that stay: some rest on the rim, some keep circling
+const stay=(b,s,t,kind,n=1500)=>{const cool=R()<.4,c1=cool?hex('#b9c4e8'):hex('#ffcf9a'),c2=cool?hex('#f3f6ff'):hex('#fff4dc');for(let i=0;i<n;i++){const w=wing();put(w,[s,0,0],b,mix3(c1,c2,w[2]).map(z=>z*(.30+.75*w[2])),t,.0115,kind)}};
+[[-1.10,.52,.42],[1.12,.66,.35],[-.80,1.22,.38],[.52,1.42,.30],[1.04,.10,.52],[-.98,-.02,.55],[.18,.62,1.16],[-.36,1.05,.92]].forEach((p,i)=>stay(p,[.21,.25,.19,.17,.18,.2,.15,.16][i],4.600+i*.35,2));
+for(let i=0;i<7;i++)stay([R(1.25,1.65),R(-.7,1.5),i*TAU/7],R(.10,.17),5+i*.3,5,900);
+for(let i=0;i<360;i++)put([R(-1,1),R(-1,1),R(-1,1)],[0,0,0],[0,0,0],mix3(hex('#ff9e6b'),hex('#fff2dc'),R()),0,R(.008,.026),4);
+const N=data.length/F;
+const VS=`attribute vec3 a,c,b,col;attribute vec3 e;attribute vec4 m,d;uniform float T,px,yaw,pitch,D,cy;uniform vec2 zoom;varying vec4 v;varying float k;
+float sm(float x){x=clamp(x,0.,1.);return x*x*x*(x*(6.*x-15.)+10.);}float h(float x){return fract(sin(x)*43758.5453);}
+vec3 path(float u,float s){float w=1.-u,an=s*6.283+w*w*6.5,r=w*(1.35+h(s*7.1)*.9);return mix(vec3(cos(s*19.)*.9,-2.7-h(s*3.3)*.9,sin(s*19.)*.6+.6),b,sm(u))+vec3(cos(an)*r,sin(u*3.1416)*.35+sin(u*21.+s*9.)*.05*w,sin(an)*r*.8);}
+vec3 fly(vec3 o,vec3 d,vec2 l,float s,float fl){vec3 f=normalize(d+vec3(0.,.0001,0.)),n=normalize(cross(f,abs(f.y)>.9?vec3(0.,0.,1.):vec3(0.,1.,0.))),q=cross(n,f);float g=l.x<0.?-1.:1.;return o+(f*l.y+n*l.x*cos(fl)+q*g*l.x*sin(fl))*s;}
+vec3 turn(vec3 v,vec3 n,float a){return v*cos(a)+cross(n,v)*sin(a)+n*dot(n,v)*(1.-cos(a));}
+void main(){k=m.w;float r=m.y,t=T-m.x,seen=1.,size=m.z,tf=T-d.x,yw=yaw;vec3 p=c,co=col;
+ if(k<.5||k>5.5){seen=smoothstep(0.,.25,t);p=c;co+=vec3(.5,.4,.2)*exp(-max(t,0.)*5.);}
+ else if(k<1.5){float s=h(dot(b,vec3(12.9,78.2,37.7))),u=clamp(t/3.3,0.,1.);seen=smoothstep(0.,.3,t);float g=sm((t-3.0-r*.5)/1.2);vec3 o=path(u,s),d=path(min(u+.02,1.),s)-path(max(u-.02,0.),s)+vec3(0.,.004,.002);float fl=sin(T*15.+s*50.)*.75*(1.-g)+.35;vec3 w=fly(o,d,a.xy,.135+.05*s,fl);p=mix(w,c,g);float ar=sin(g*3.1416);p+=normalize(c-b+.0001)*ar*.10;vec3 wc=mix(vec3(1.,.66,.36),vec3(1.,.95,.84),a.z)*(.22+.85*a.z);co=mix(wc,col,g)+vec3(1.,.72,.4)*ar*.45;size*=mix(.82,1.,g);co*=1.+.55*pow(max(0.,sin(T*1.2+r*97.)),50.);}
+ else if(k<2.5){float u=clamp(t/3.2,0.,1.),s=h(b.x*7.+b.y*3.);seen=smoothstep(0.,.3,t);vec3 o=path(u,s),d=mix(path(min(u+.02,1.),s)-path(max(u-.02,0.),s),vec3(b.x*.25,.7,.12)*.05,sm(u));float fl=mix(sin(T*15.+s*50.)*.75,.85+.42*sin(T*(1.1+s)+s*20.),sm(u*1.02));p=fly(o,d,a.xy,c.x,fl);}
+ else if(k<3.5){float g=sm(t/1.1);seen=smoothstep(0.,.1,g);p=b+(c-b)*(g+.10*sin(g*3.1416));co+=vec3(1.,.95,.85)*pow(max(0.,sin(T*1.0-c.x*2.2+c.y*1.6)),30.)*.22;p.xz+=vec2(sin(T*1.1+c.y*2.),cos(T*.9+c.y*2.))*max(0.,-.75-c.y)*.045;}
+ else if(k<4.5){vec3 q=a*vec3(2.2,2.6,1.8);q.y=mod(q.y+2.6-T*(.05+.07*r),5.2)-2.6;q.x+=sin(T*.4+r*40.)*.15;p=q;co*=.25+.75*pow(.5+.5*sin(T*(1.+r)+r*60.),2.);}
+ else{float s=h(b.z*3.1+b.x),w=T*(.32+.2*s)+b.z;seen=smoothstep(0.,.8,t);vec3 o=vec3(cos(w)*b.x,b.y+sin(w*1.7+s*9.)*.28,sin(w)*b.x),o2=vec3(cos(w+.05)*b.x,b.y+sin((w+.05)*1.7+s*9.)*.28,sin(w+.05)*b.x);p=fly(o,o2-o,a.xy,c.x,.25+.8*sin(T*11.+s*40.));}
+ if(tf>0.&&(k>5.5||(k>.5&&k<1.5)))yw=d.y;else if(k<3.9||k>5.5){float w=(p.y+1.5)*.010;p.x+=sin(T*.8+p.y)*w;}
+ if(k<3.9||k>4.6){float cs=cos(yw),sn=sin(yw);mat2 Y=mat2(cs,sn,-sn,cs);
+  if(yw!=yaw||(tf>0.&&(k>5.5||(k>.5&&k<1.5)))){ // a loose petal: let go, tumble, swing from side to side, lie flat
+   vec3 o=e,l=c-e;o.xz=Y*o.xz;l.xz=Y*l.xz;float s=d.w,v=.62+.45*s,G=-1.60+.05*fract(s*7.)+.012*r,tl=max(.05,(o.y-G)/v+.33),q=min(tf,tl),rest=smoothstep(tl-.55,tl,tf),fr=1.-exp(-q*2.2);
+   vec3 n=normalize(vec3(sin(s*50.),.35,cos(s*31.)));l=turn(l,n,q*(1.6+s*2.6)+sin(q*2.6+s*9.)*.8);l=mix(l,vec3(l.x*1.08,l.y*.12,l.z*1.08+l.y*.5),rest);
+   vec2 out2=normalize(o.xz+vec2(.001))*(.12+.22*fract(s*13.));o.xz+=out2*fr*1.3+vec2(d.z*fr*.8,.12*fr);o.x+=sin(q*(2.1+s)+s*20.)*.16*min(q,1.)*(1.-.5*rest);o.z+=cos(q*(1.7+s)+s*11.)*.10*min(q,1.);o.y+=-v*(q-(1.-exp(-3.*q))/3.)+.05*sin(q*4.2+s*20.)*(1.-rest)*min(q,1.);o.y=max(o.y,G);p=o+l;p.y=max(p.y,G);co*=1.-.22*rest;}
+  else p.xz=Y*p.xz;}float cp=cos(pitch),sp=sin(pitch);p.yz=mat2(cp,sp,-sp,cp)*p.yz;
+ float z=D-p.z;co*=k>3.9&&k<4.6?1.:mix(.62,1.08,smoothstep(-1.2,1.1,p.z));v=vec4(co,1.);gl_Position=vec4(p.x*zoom.x,(p.y-cy)*zoom.y,(z-1.)/20.*2.*z-z,z);gl_PointSize=max(1.,size*px/z*(.4+.6*seen));if(seen<.01||t<0.)gl_Position=vec4(2.,2.,2.,1.);}`;
+const FS=`precision mediump float;varying vec4 v;varying float k;uniform float soft;void main(){vec2 d=gl_PointCoord-.5;float q=dot(d,d);if(q>.25)discard;if(soft>.5){float a=smoothstep(.25,.0,q);vec3 g=v.rgb*a*.020*(soft-.5);if(k>3.9&&k<4.6)g=v.rgb*a*.8;gl_FragColor=vec4(g,max(g.r,max(g.g,g.b)));}else gl_FragColor=vec4(v.rgb*(1.05-q*.8),1.);}`;
+// a host's badge sits bottom right; the arrow stays bottom left, clear of it
+let e0,d0,dbuf,U,yaw=0,turn=0,spin=0,pitch=.14,drag=null,W=0,H=0,last=0,T=0,ranges;const END=11,still=matchMedia('(prefers-reduced-motion:reduce)').matches;
+function setup(){// order by kind so the glow pass can pick what shines
+ const o=[...Array(N).keys()].sort((i,j)=>data[i*F+15]-data[j*F+15]),b=new Float32Array(N*F);ranges={};o.forEach((i,n)=>{for(let q=0;q<F;q++)b[n*F+q]=data[i*F+q];const k=data[i*F+15];(ranges[k]=ranges[k]||[n,0])[1]++});e0=new Float32Array(N*3);d0=new Float32Array(N*4);o.forEach((i,n)=>{const q=pid[i];d0[n*4]=1e9;if(q<0)return;const P=PET[q];if(P.s===undefined){P.s=n;P.c=0}P.c++;e0.set(P.p,n*3)});data.length=pid.length=0;
+ const sh=(t,s)=>{const o=gl.createShader(t);gl.shaderSource(o,s);gl.compileShader(o);if(!gl.getShaderParameter(o,gl.COMPILE_STATUS))throw Error(gl.getShaderInfoLog(o));return o},p=gl.createProgram();gl.attachShader(p,sh(gl.VERTEX_SHADER,VS));gl.attachShader(p,sh(gl.FRAGMENT_SHADER,FS));gl.linkProgram(p);gl.useProgram(p);gl.bindBuffer(gl.ARRAY_BUFFER,gl.createBuffer());gl.bufferData(gl.ARRAY_BUFFER,b,gl.STATIC_DRAW);
+ [['a',3,0],['c',3,3],['b',3,6],['col',3,9],['m',4,12]].forEach(([n,k,o])=>{const l=gl.getAttribLocation(p,n);gl.enableVertexAttribArray(l);gl.vertexAttribPointer(l,k,gl.FLOAT,false,F*4,o*4)});const bind=(n,arr,k,u)=>{const q=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,q);gl.bufferData(gl.ARRAY_BUFFER,arr,u);const l=gl.getAttribLocation(p,n);gl.enableVertexAttribArray(l);gl.vertexAttribPointer(l,k,gl.FLOAT,false,0,0);return q};bind('e',e0,3,gl.STATIC_DRAW);dbuf=bind('d',d0,4,gl.DYNAMIC_DRAW);U={};for(const n of['T','px','yaw','pitch','D','cy','zoom','soft'])U[n]=gl.getUniformLocation(p,n);gl.enable(gl.DEPTH_TEST);gl.clearColor(0,0,0,0)}
+function size(){const d=min(devicePixelRatio||1,2);W=cv.clientWidth;H=cv.clientHeight;cv.width=W*d;cv.height=H*d;gl.viewport(0,0,cv.width,cv.height)}
+function draw(){const D=7.4,A=W/H,half=max(1.80,1.40/A)*mix(1.10,1,ss(0,8,T)),f=D/half;gl.depthMask(true);gl.disable(gl.BLEND);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
+ gl.uniform1f(U.T,T);gl.uniform1f(U.D,D);gl.uniform1f(U.cy,-.13);gl.uniform2f(U.zoom,f/A,f);gl.uniform1f(U.px,f*cv.height/2);gl.uniform1f(U.yaw,yaw);gl.uniform1f(U.pitch,pitch);gl.uniform1f(U.soft,0);
+ for(const k of[0,1,6,2,3,5])gl.drawArrays(gl.POINTS,...ranges[k]);
+ gl.depthMask(false);gl.enable(gl.BLEND);gl.blendFunc(gl.ONE,gl.ONE);gl.uniform1f(U.soft,1);gl.drawArrays(gl.POINTS,...ranges[4]);gl.uniform1f(U.px,f*cv.height/2*5);for(const k of[2,5])gl.drawArrays(gl.POINTS,...ranges[k]);if(T<8.5){gl.uniform1f(U.soft,.501+.499*(1-ss(5.5,8.5,T)));gl.drawArrays(gl.POINTS,...ranges[1])}}
+let hold=false;function tick(n){const dt=min(.05,(n-last)/1000||0);last=n;if(!hold){T+=dt;if(!drag){spin*=pow(.12,dt);turn+=spin*dt;pitch+=(.14+.14*ss(6,10,T)-pitch)*min(1,dt*1.500)}}yaw=turn+.62*sin((T-9)*.32);hint();draw();$('again').classList.toggle('on',T>END);requestAnimationFrame(tick)}
+// ---- letting go: petals under the finger come loose, and a hard shake frees others
+function free(P,push){P.off=true;const s=Math.random(),a=d0.subarray(P.s*4,(P.s+P.c)*4);for(let i=0;i<P.c;i++){a[i*4]=T+P.lag;a[i*4+1]=yaw;a[i*4+2]=push;a[i*4+3]=s}gl.bindBuffer(gl.ARRAY_BUFFER,dbuf);gl.bufferSubData(gl.ARRAY_BUFFER,P.s*16,a)}
+const ready=P=>!P.off&&T>P.t+4.8;
+function brush(x,y,dx,dy){const D=7.4,A=W/H,f=D/max(1.80,1.40/A),cs=cos(yaw),sn=sin(yaw),cp=cos(pitch),sp=sin(pitch),L=hypot(dx,dy),push=cl(dx*.02,-.6,.6),rad=min(W,H)*.13;let n=0;
+ for(const P of PET){if(!ready(P))continue;const [a,b,c]=P.p,X=cs*a-sn*c,Z=sn*a+cs*c,Yy=cp*b-sp*Z,ZZ=sp*b+cp*Z,z=D-ZZ,u=(X/z*f/A*.5+.5)*W,v=(.5-(Yy+.13)/z*f*.5)*H,q=hypot(u-x,v-y);let k=L*.0004*P.w;if(q<rad&&ZZ>-.2)k+=(1-q/rad)*L*.015*P.w;if(Math.random()<k&&n<46){P.lag=Math.random()*.22;free(P,push);n++}}}
+let hinted=false;function hint(){if(hinted||T<10.2)return;hinted=true;const l=PET.filter(P=>ready(P)&&P.w>1&&P.p[2]>.45&&P.p[1]<.7);for(let i=0;i<3&&l.length;i++){const P=l.splice(floor(Math.random()*l.length),1)[0];P.lag=i*.5;free(P,0)}}
+function whole(){T=0;hinted=false;for(const P of PET)P.off=false;for(let i=0;i<N;i++)d0[i*4]=1e9;gl.bindBuffer(gl.ARRAY_BUFFER,dbuf);gl.bufferSubData(gl.ARRAY_BUFFER,0,d0)}
+cv.onpointerdown=e=>{drag={x:e.clientX,y:e.clientY,t:e.timeStamp};cv.setPointerCapture(e.pointerId);brush(e.clientX,e.clientY,0,14)};
+cv.onpointermove=e=>{if(!drag)return;const dx=e.clientX-drag.x,dy=e.clientY-drag.y,q=max(8,e.timeStamp-drag.t)/1000;turn+=dx*.008;pitch=cl(pitch+dy*.003,-.05,.6);spin=cl(dx*.008/q,-5,5);drag={x:e.clientX,y:e.clientY,t:e.timeStamp};brush(e.clientX,e.clientY,dx,dy)};
+cv.onpointerup=cv.onpointercancel=()=>drag=null;$('again').onclick=()=>{whole();$('again').blur()};
+if(gl){setup();size();new ResizeObserver(size).observe(cv);if(still)T=END+1;requestAnimationFrame(tick);cv.addEventListener('webglcontextlost',e=>e.preventDefault());cv.addEventListener('webglcontextrestored',()=>location.reload())}
+}
+</script>
+</body>
+</html>
